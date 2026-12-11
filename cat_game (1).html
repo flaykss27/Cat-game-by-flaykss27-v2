@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Кот Матвей и ночной склад</title>
+<style>
+  html,body{margin:0;padding:0;background:#14102b;height:100%;display:flex;align-items:center;justify-content:center;font-family:sans-serif}
+  canvas{border-radius:12px;box-shadow:0 0 40px rgba(80,60,200,.4);touch-action:none}
+</style>
+</head>
+<body>
+<canvas id="cv" width="800" height="500"></canvas>
+<script>
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const W=800,H=500;
+let keys={},game,state={};
+
+function initGame(){
+  game={px:60,py:H-70,pw:46,ph:46,vx:0,vy:0,score:0,lives:3,mice:[],fish:[],dog:{x:W-120,y:H-70,vx:-1.6},t:0,level:1,over:false,win:false};
+  spawnMice();
+}
+
+function spawnMice(){
+  game.mice=[];
+  for(let i=0;i<3+game.level;i++)game.mice.push({x:Math.random()*(W-100)+50,y:Math.random()*300+60,vx:(Math.random()<.5?-1:1)*(1+game.level*.4),vy:(Math.random()<.5?-1:1)*(.8+game.level*.3),r:14});
+}
+
+function dropFish(x,y){game.fish.push({x,y,r:10,fall:0})}
+
+document.addEventListener('keydown',e=>{keys[e.key]=true;if(game&&game.over&&(e.key===' '||e.key==='Enter'))initGame();});
+document.addEventListener('keyup',e=>keys[e.key]=false);
+cv.addEventListener('pointerdown',()=>{if(game&&game.over)initGame();});
+
+function update(){
+  if(game.over)return;
+  game.t++;
+  // управление котом
+  const sp=3.4;
+  game.vx=0;game.vy=0;
+  if(keys['ArrowLeft']||keys['a'])game.vx=-sp;
+  if(keys['ArrowRight']||keys['d'])game.vx=sp;
+  if(keys['ArrowUp']||keys['w'])game.vy=-sp;
+  if(keys['ArrowDown']||keys['s'])game.vy=sp;
+  game.px=Math.max(0,Math.min(W-game.pw,game.px+game.vx));
+  game.py=Math.max(30,Math.min(H-game.ph,game.py+game.vy));
+  // мыши
+  for(const m of game.mice){
+    m.x+=m.vx;m.y+=m.vy;
+    if(m.x<15||m.x>W-15)m.vx*=-1;
+    if(m.y<40||m.y>H-25)m.vy*=-1;
+    if(Math.random()<0.01){m.vx*=-1}
+    // поймал мышь
+    if(Math.abs(m.x-(game.px+game.pw/2))<28&&Math.abs(m.y-(game.py+game.ph/2))<28){
+      game.score+=1;dropFish(m.x,m.y);
+      m.x=Math.random()*(W-100)+50;m.y=Math.random()*300+60;
+      if(game.score>=10*game.level){game.level++;spawnMice();}
+    }
+  }
+  // рыба падает
+  for(let i=game.fish.length-1;i>=0;i--){
+    const f=game.fish[i];f.y+=2;
+    if(f.y>H-30)game.fish.splice(i,1);
+    else if(Math.abs(f.x-(game.px+game.pw/2))<30&&Math.abs(f.y-(game.py+game.ph/2))<30){game.fish.splice(i,1);game.score+=2;}
+  }
+  // собака
+  const d=game.dog;
+  d.x+=d.vx;
+  if(d.x<40||d.x>W-70){d.vx*=-1;d.y=Math.max(H-70,Math.min(H-70,d.y));}
+  if(Math.abs(d.x-(game.px+game.pw/2))<34&&Math.abs(d.y-(game.py+game.ph/2))<34){
+    game.lives--;
+    game.px=60;game.py=H-70;
+    if(game.lives<=0){game.over=true;game.win=false;}
+  }
+}
+
+function drawCat(x,y){
+  ctx.fillStyle='#f2a24b';ctx.fillRect(x+6,y+14,34,26);
+  ctx.fillRect(x+4,y+2,18,16);
+  ctx.beginPath();ctx.moveTo(x+4,y+2);ctx.lineTo(x+2,y-8);ctx.lineTo(x+10,y+2);ctx.fill();
+  ctx.beginPath();ctx.moveTo(x+22,y+2);ctx.lineTo(x+24,y-8);ctx.lineTo(x+16,y+2);ctx.fill();
+  ctx.fillStyle='#14102b';ctx.fillRect(x+8,y+7,3,4);ctx.fillRect(x+16,y+7,3,4);
+  ctx.strokeStyle='#f2a24b';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(x+40,y+20);ctx.quadraticCurveTo(x+56,y+10+Math.sin(game.t/8)*6,x+52,y-2);ctx.stroke();
+  ctx.fillStyle='#e8804b';ctx.beginPath();ctx.arc(x+52,y-3,3,0,7);ctx.fill();
+}
+
+function drawMouse(x,y){
+  ctx.fillStyle='#a8a8c0';ctx.beginPath();ctx.arc(x,y,12,0,7);ctx.fill();
+  ctx.beginPath();ctx.arc(x+9,y+2,5,0,7);ctx.fill();
+  ctx.fillStyle='#d0d0e8';ctx.beginPath();ctx.arc(x-4,y-9,5,0,7);ctx.fill();
+  ctx.fillStyle='#000';ctx.beginPath();ctx.arc(x+11,y+1,1.5,0,7);ctx.fill();
+  ctx.strokeStyle='#a8a8c0';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x+14,y+3);ctx.lineTo(x+22,y+5);ctx.moveTo(x+14,y+3);ctx.lineTo(x+22,y+1);ctx.stroke();
+}
+
+function drawDog(x,y){
+  ctx.fillStyle='#7a5230';ctx.fillRect(x,y+10,40,26);
+  ctx.fillRect(x+26,y,16,18);
+  ctx.fillStyle='#5c3c20';ctx.beginPath();ctx.arc(x+42,y+4,6,0,7);ctx.fill();
+  ctx.fillRect(x+38,y+34,5,10);ctx.fillRect(x+30,y+34,5,10);
+  ctx.fillStyle='#fff';ctx.fillRect(x+30,y+4,3,3);ctx.fillRect(x+36,y+4,3,3);
+}
+
+function draw(){
+  ctx.fillStyle='#26204a';ctx.fillRect(0,0,W,H);
+  // пол и ящики склада
+  ctx.fillStyle='#3a2f1e';ctx.fillRect(0,H-30,W,30);
+  ctx.fillStyle='#4a3c26';
+  for(let i=0;i<6;i++)ctx.fillRect(80+i*130,H-70,60,40);
+  // звёзды-окна
+  ctx.fillStyle='#fff3b0';
+  for(let i=0;i<4;i++){ctx.globalAlpha=.6;ctx.fillRect(120+i*180,40,26,26);ctx.globalAlpha=1;}
+  ctx.fillStyle='#14102b';ctx.fillRect(120+Math.sin(game.t/200)*3,40,13,13);ctx.fillRect(133+Math.sin(game.t/200)*3,53,13,13);
+  ctx.fillRect(300+Math.cos(game.t/170)*2,40,13,13);ctx.fillRect(313+Math.cos(game.t/170)*2,53,13,13);
+
+  drawDog(game.dog.x,game.dog.y);
+  for(const f of game.fish){
+    ctx.fillStyle='#7fd1ff';ctx.beginPath();ctx.ellipse(f.x,f.y,10,5,0,0,7);ctx.fill();
+    ctx.beginPath();ctx.moveTo(f.x-10,f.y);ctx.lineTo(f.x-17,f.y-5);ctx.lineTo(f.x-17,f.y+5);ctx.fill();
+  }
+  for(const m of game.mice)drawMouse(m.x,m.y);
+  drawCat(game.px,game.py);
+
+  ctx.fillStyle='#fff';ctx.font='bold 20px sans-serif';
+  ctx.fillText('Рыба: '+game.score,20,30);
+  ctx.fillText('Уровень: '+game.level,200,30);
+  for(let i=0;i<game.lives;i++)drawCat(660+i*50,4);
+
+  if(game.over){
+    ctx.fillStyle='rgba(0,0,0,.7)';ctx.fillRect(0,0,W,H);
+    ctx.fillStyle='#ff6b6b';ctx.font='bold 42px sans-serif';
+    ctx.fillText('Собака догнала Матвея!',W/2-220,H/2-20);
+    ctx.fillStyle='#fff';ctx.font='bold 24px sans-serif';
+    ctx.fillText('Счёт: '+game.score+'  •  Нажмите пробел или экран',W/2-215,H/2+30);
+  }
+}
+
+initGame();
+setInterval(()=>{update();draw();},1000/60);
+</script>
+</body>
+</html>
